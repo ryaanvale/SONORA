@@ -1,0 +1,9 @@
+lib/catalog/index.ts(9,10): error TS2305: Module '"./http"' has no exported member 'cached'.
+lib/catalog/index.ts(117,38): error TS7006: Parameter 'external' implicitly has an 'any' type.
+lib/catalog/index.ts(137,38): error TS7006: Parameter 'a' implicitly has an 'any' type.
+lib/catalog/index.ts(149,45): error TS7006: Parameter 'a' implicitly has an 'any' type.
+lib/catalog/index.ts(177,34): error TS7006: Parameter 'a' implicitly has an 'any' type.
+lib/catalog/index.ts(179,26): error TS7006: Parameter 'x' implicitly has an 'any' type.
+lib/catalog/index.ts(179,29): error TS7006: Parameter 'y' implicitly has an 'any' type.
+lib/catalog/index.ts(192,110): error TS7006: Parameter 'x' implicitly has an 'any' type.
+lib/catalog/index.ts(200,26): error TS7006: Parameter 'a' implicitly has an 'any' type.
