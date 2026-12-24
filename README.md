@@ -18,7 +18,7 @@ Abra http://localhost:3000. Busca, perfis e a análise da fusão já funcionam c
 ## 2. Supabase: contas, projetos e comunidade
 
 1. Crie um projeto em supabase.com.
-2. Em **SQL Editor**, rode os três arquivos de `supabase/migrations`, na ordem do nome. (Com a CLI do Supabase, `supabase db push` faz o mesmo.)
+2. Em **SQL Editor**, rode os quatro arquivos de `supabase/migrations`, na ordem do nome. (Com a CLI do Supabase, `supabase db push` faz o mesmo.)
 3. Copie `.env.example` para `.env.local` e preencha com os valores de **Settings > API Keys**:
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
