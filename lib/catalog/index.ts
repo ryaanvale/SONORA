@@ -11,6 +11,7 @@ import { escapeLucene, filterClauses, fuzzyClause, genreClause, interpret, nameC
 import { commonsPhoto, photosByMbid, sitewideArtists, topTracks, wikidataFacts, wikipediaIntro } from "./sources";
 import { noteFor } from "./note";
 import type { Artist, ArtistCard, SearchResult } from "./types";
+import { LOCAL_ARTISTS, type LocalArtist } from "./artists";
 
 const DAY = 86400;
 export const PAGE_SIZE = 24;
@@ -30,7 +31,40 @@ const toCard = (a: MbArtist, image: string | null = null): ArtistCard => ({
   tags: (a.tags ?? []).filter((t) => t.count > 0 && resolveGenre(t.name)).sort((x, y) => y.count - x.count).slice(0, 3).map((t) => genreLabel(t.name)),
   imageUrl: image,
 });
+function searchLocalArtists(query: string): ArtistCard[] {
+  const normalized = query
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
 
+  if (!normalized) return [];
+
+  return LOCAL_ARTISTS
+    .filter((artist: LocalArtist) => {
+      const names = [artist.name, ...artist.aliases];
+
+      return names.some((name) =>
+        name
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase()
+          .includes(normalized)
+      );
+    })
+   .map((artist: LocalArtist) => ({
+      mbid: artist.musicbrainzId ?? `local:${artist.id}`,
+      name: artist.name,
+      disambiguation: null,
+      type: artist.type,
+      country: artist.country,
+      area: null,
+      begin: artist.begin,
+      end: artist.end,
+     tags: artist.genres,
+      imageUrl: null,
+    }));
+}
 async function withPhotos(cards: ArtistCard[]): Promise<ArtistCard[]> {
   if (!cards.length) return cards;
   const ids = cards.map((c) => c.mbid).sort();
@@ -49,7 +83,7 @@ async function mbSearch(query: string, page: number, size = PAGE_SIZE) {
   return cached(`busca:${size}:${page}:${query}`, DAY, async () => {
     const r = await musicbrainz<{ count: number; artists?: MbArtist[] }>("artist", { query, limit: size, offset: (page - 1) * size });
     // Entre homônimos com a mesma nota, os mais etiquetados pela comunidade vêm primeiro.
-    const artists = (r.artists ?? [])
+    const artists: (ArtistCard & { score: number; votes: number })[] = (r.artists ?? [])
       .map((a) => ({ ...toCard(a), score: Number(a.score ?? 0), votes: (a.tags ?? []).reduce((s, t) => s + Math.max(0, t.count), 0) }))
       .sort((x, y) => y.score - x.score || y.votes - x.votes);
     return { total: r.count, artists };
@@ -69,7 +103,32 @@ export async function searchArtists(f: SearchFilters): Promise<SearchResult> {
 
   const read = interpret(q);
   const descriptive = !!(read.genero || read.pais || read.decada);
-  let byName = await mbSearch([nameClause(q), ...clauses].join(" AND "), page);
+ const localArtists = searchLocalArtists(q).filter((artist) => {
+  if (f.pais && artist.country !== f.pais) return false;
+  if (f.tipo && artist.type !== f.tipo) return false;
+  if (f.genero && !artist.tags.some((tag) => fold(tag).includes(fold(f.genero!)))) return false;
+  return true;
+});
+
+let byName = await mbSearch([nameClause(q), ...clauses].join(" AND "), page);
+
+const localResults = localArtists
+  .filter(
+    (local) => !byName.artists.some((external) => fold(external.name) === fold(local.name))
+  )
+  .map((artist) => ({
+    ...artist,
+    score: 0,
+    votes: 0,
+  }));
+
+if (page === 1 && localResults.length) {
+  byName = {
+    ...byName,
+    artists: [...localResults, ...byName.artists],
+    total: byName.total + localResults.length,
+  };
+}
   let approximate = false;
   if (!byName.total && page === 1 && fuzzyClause(q) && !(descriptive && !read.resto)) {
     byName = await mbSearch([fuzzyClause(q), ...clauses].join(" AND "), 1);
@@ -171,20 +230,67 @@ const RELATIONS: Record<string, [string, string]> = {
 };
 
 export async function getArtist(mbid: string): Promise<Artist> {
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(mbid)) throw new AppError("Artista não encontrado.", 404, "nao_encontrado");
+   if (mbid.startsWith("local:")) {
+    const local = LOCAL_ARTISTS.find((artist) => artist.id === mbid.slice(6));
+
+    if (!local) throw new AppError("Artista não encontrado.", 404, "nao_encontrado");
+
+    const weightedTags = local.genres.map((name) => ({ name, count: 1 }));
+
+    return {
+      mbid,
+      name: local.name,
+      disambiguation: null,
+      type: local.type === "group" ? "Group" : "Person",
+      country: local.country,
+      area: "Brasil",
+      begin: local.begin,
+      end: local.end,
+      imageUrl: null,
+      sortName: local.name,
+      ended: !!local.end,
+      activeFrom: yearOf(local.begin),
+      activeTo: yearOf(local.end),
+      bio: null,
+      bioUrl: null,
+      bioLang: null,
+      imageCredit: null,
+      imageLicense: null,
+      imageSourceUrl: null,
+      instruments: [],
+      influences: [],
+      links: [],
+      weightedTags,
+      tags: local.genres,
+      albums: [],
+      albumTotal: 0,
+      tracks: [],
+      relations: [],
+      missing: [],
+    };
+  }
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(mbid)) {
+    throw new AppError("Artista não encontrado.", 404, "nao_encontrado");
+  }
+
   const saved = await readArtist(mbid);
   if (saved && saved.fresh) return saved.artist;
+
   try {
-    const { artist, wikidataId } = hasAdmin() ? await fetchArtist(mbid) : await cached(`artista:${mbid}`, 6 * 3600, () => fetchArtist(mbid));
+    const { artist, wikidataId } = hasAdmin()
+      ? await fetchArtist(mbid)
+      : await cached(`artista:${mbid}`, 6 * 3600, () => fetchArtist(mbid));
+
     await saveArtist(artist, wikidataId);
     return artist;
   } catch (e) {
-    if (e instanceof NotFound) throw new AppError("Este artista não existe no catálogo.", 404, "nao_encontrado");
-    if (saved) return saved.artist; // dado antigo é melhor que nenhum
+    if (e instanceof NotFound) {
+      throw new AppError("Este artista não existe no catálogo.", 404, "nao_encontrado");
+    }
+    if (saved) return saved.artist;
     throw e;
   }
 }
-
 async function fetchArtist(mbid: string): Promise<{ artist: Artist; wikidataId: string | null }> {
   const missing: string[] = [];
   const attempt = async <T,>(label: string, p: Promise<T>, fallback: T): Promise<T> => {

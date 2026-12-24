@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+/* Celular deitado: pouca altura, largura de sobra. */
+@custom-variant baixa (@media (max-height: 35rem) and (min-width: 40rem));
+
+@theme {
+  --color-*: initial;
+  --color-white: #fff;
+  --color-preto: #000;
+  --color-grafite: #131217;
+  --color-fumo: #1e1c25;
+  --color-linha: #34303f;
+  --color-borda: #6d6780;
+  --color-prata: #f0eef5;
+  --color-cinza: #a8a3b6;
+  --color-violeta: #8a5bff;
+  --color-violeta-escuro: #6b3df0;
+  --color-violeta-claro: #b494ff;
+  --color-lilas: #cdbbff;
+  --color-ultravioleta: #1a0b3d;
+  --color-alerta: #ff9db0;
+  --color-a0: #9a6bff;
+  --color-a1: #f27bd8;
+  --color-a2: #6e9bff;
+  --color-a3: #dccfff;
+  --color-a4: #ff9a8f;
+  --font-sans: var(--fonte-texto), "Instrument Sans Variable", system-ui, sans-serif;
+  --font-display: var(--fonte-titulo), "Anybody Variable", var(--fonte-texto), sans-serif;
+  --breakpoint-xs: 30rem;
+}
+
+@layer base {
+  :root { color-scheme: dark; --margem: 1rem; }
+  @media (width >= 64rem) { :root { --margem: max(2rem, calc((100vw - 104rem) / 2)); } }
+  html { scrollbar-color: var(--color-borda) var(--color-preto); }
+  body { @apply bg-preto font-sans text-prata antialiased; font-size: 0.9375rem; line-height: 1.5; }
+  h1, h2, h3 { text-wrap: balance; }
+  p, dd, li { text-wrap: pretty; }
+  a, button, input, select, textarea, summary { outline-offset: 3px; }
+  :focus-visible { outline: 2px solid var(--color-lilas); }
+  button, [role="button"], summary, select { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  input, textarea { caret-color: var(--color-lilas); }
+  ::selection { background: var(--color-violeta-escuro); color: #fff; }
+  dialog::backdrop { background: rgb(0 0 0 / 0.72); }
+}
+
+/* A largura das letras comprime e se expande, como o ar numa onda sonora. */
+@utility titulo { font-family: var(--font-display); font-weight: 640; font-stretch: 108%; line-height: 1.04; letter-spacing: -0.02em; }
+@utility titulo-largo { font-family: var(--font-display); font-weight: 720; font-stretch: 135%; line-height: 0.98; letter-spacing: -0.03em; }
+@utility numero { font-family: var(--font-display); font-weight: 600; font-stretch: 90%; font-variant-numeric: tabular-nums; }
+
+/* Margem lateral única: topo, abertura, páginas e rodapé alinham pela mesma linha. */
+@utility margem { padding-inline: var(--margem); }
+/*
+ * Fundo das barras que passam sobre a cena em WebGL. É preto com 99,6% de opacidade de
+ * propósito: sem placa de vídeo, o Chromium corta o lado errado do canvas quando algo
+ * totalmente opaco cobre uma ponta dele. A diferença não se vê.
+ */
+@utility tampa { background: rgb(0 0 0 / 0.996); }
+@utility ligacao { color: var(--color-lilas); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 0.22em; &:hover { text-decoration-color: currentColor; } }
+
+/* No toque, os alvos crescem para 44 px sem mudar o desenho no mouse. */
+@utility botao { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-violeta-escuro px-4 text-sm font-semibold text-white transition-colors hover:bg-violeta disabled:bg-fumo disabled:text-cinza; @media (pointer: coarse) { min-height: 2.75rem; } }
+@utility botao-quieto { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-linha px-3.5 text-sm font-medium text-prata transition-colors hover:border-borda hover:bg-fumo disabled:text-cinza disabled:hover:border-linha disabled:hover:bg-transparent; @media (pointer: coarse) { min-height: 2.75rem; } }
+@utility botao-texto { @apply inline-flex min-h-8 items-center gap-1.5 rounded px-1.5 text-sm text-cinza transition-colors hover:text-prata disabled:opacity-50; @media (pointer: coarse) { min-height: 2.75rem; } }
+@utility campo { @apply w-full rounded-md border border-borda/60 bg-preto px-3 py-2.5 text-prata placeholder:text-cinza/80 hover:border-borda focus:border-lilas focus:outline-none; }
+
+/* Em telas muito baixas (celular deitado) os rótulos da abertura não cabem; o texto do capítulo já diz o mesmo. */
+@media (max-height: 35rem) { .legenda { visibility: hidden; } }
+
+/* Controle de influência */
+.fader { --cor: var(--color-violeta); appearance: none; width: 100%; height: 32px; background: transparent; cursor: grab; }
+@media (pointer: coarse) { .fader { height: 44px; } }
+.fader:active { cursor: grabbing; }
+.fader::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--cor) var(--v, 50%), var(--resto, var(--color-linha)) var(--v, 50%)); }
+.fader::-moz-range-track { height: 4px; border-radius: 2px; background: var(--resto, var(--color-linha)); }
+.fader::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--cor); }
+.fader::-webkit-slider-thumb { appearance: none; width: 12px; height: 26px; margin-top: -11px; border-radius: 3px; background: var(--color-prata); box-shadow: inset 0 0 0 5px var(--color-prata), inset 0 0 0 20px var(--cor); }
+.fader::-moz-range-thumb { width: 12px; height: 26px; border: 0; border-radius: 3px; background: var(--color-prata); }
+
+@keyframes pulsar { 50% { opacity: 0.45; } }
+.esqueleto { @apply rounded-md bg-fumo; animation: pulsar 1.6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
